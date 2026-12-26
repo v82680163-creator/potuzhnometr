@@ -264,7 +264,7 @@ function atkUnit(c){const k=counts(),mx=Math.max(...k),lead=k.filter(v=>v===mx).
 const maxQ=c=>c.o===me?99999:(c.cap?c.p-1:c.p);
 const snapOf=c=>({o:c.o,p:c.p,nato:!!c.nato,coal:!!c.coal,nb:c.nb||null,cb:c.cb||null,nx:c.nx||0});
 const snapOf0=c=>({o:c.o0,p:c.p0,nato:false,coal:false,nb:null,cb:null,nx:0});
-let ERRMSG='';function netErr(e){const c=(e&&(e.code||e.message))||'помилка';ERRMSG='⚠ Firebase: '+c+(c==='permission-denied'?' (оновіть правила Firestore)':'');flash(ERRMSG)}
+let ERRMSG='';function netErr(e){const c=(e&&(e.code||e.message))||'помилка';ERRMSG='⚠ Firebase: '+c+(c==='permission-denied'?' (оновіть правила Firestore)':c==='resource-exhausted'?' (денну квоту безкоштовного Firebase вичерпано, спробуй пізніше)':'');flash(ERRMSG)}
 function flash(t){msg=t;$('log').textContent=t;clearTimeout(flash.h);flash.h=setTimeout(()=>{$('log').textContent=''},3500)}
 function core(c,cur,co,a){const mine=cur.o===me;
  if(a.k==='fort'){if(!mine||c.cap)return{err:'Це не твоя клітина.'};const cost=a.q*UNIT;if(co<cost)return{err:'Не вистачає монет.'};return{cur:{...cur,p:cur.p+a.q},co:co-cost,spent:cost,msg:'Оборону посилено на '+a.q+'.'}}
@@ -305,7 +305,7 @@ function coal(){if(!all||over)return;const n=Date.now();
   else{c._cl=1;const cref=fbDb.collection('cells').doc('w2_'+c.q+'_'+c.r);
    fbDb.runTransaction(async tx=>{const cs=await tx.get(cref),ps=await tx.get(pRef),cu=cs.data();if(!cu||!cu.coal||cu.cb!==UID||Date.now()<cu.nx)return 0;
     const kk=Math.floor((Date.now()-cu.nx)/120000)+1;tx.update(cref,{nx:cu.nx+120000*kk});tx.update(pRef,{coins:(ps.data().coins||0)+5*kk});return 5*kk})
-   .then(v=>{if(v)flash('Вугільний завод: +'+v+' 🪙')}).catch(()=>{}).then(()=>{c._cl=0})}}})}
+   .then(v=>{if(v)flash('Вугільний завод: +'+v+' 🪙')}).catch(e=>{if(e&&e.code==='resource-exhausted')netErr(e)}).then(()=>{setTimeout(()=>{c._cl=0},30000)})}}})}
 const mmss=n=>Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
 function tick(){coal();const l=Math.ceil((readyAt-Date.now())/1000),b=$('work'),pl=all?all.filter(c=>c.coal&&c.o===me&&c.cb===UID):[];
  $('cdl').style.color=ERRMSG?'#ff9a9a':'';$('cdl').textContent=ERRMSG?ERRMSG:pl.length?'🕒 Офлайн прибуток через '+mmss(Math.max(0,Math.ceil((Math.min(...pl.map(c=>c.nx))-Date.now())/1000))):'';
@@ -381,10 +381,10 @@ async function joinOnline(){UID=fbUser.uid;ONL=true;seed=2026;do gen();while(!ok
  unsubP=pRef.onSnapshot(d=>{if(!d.exists)return;P=d.data();me=P.f;coins=P.coins||0;readyAt=P.readyAt||0;hud();tick()},netErr);
  unsubC=fbDb.collection('cells').onSnapshot(s=>{s.docChanges().forEach(ch=>{if(ch.type==='removed')return;if(!ch.doc.id.startsWith('w2_'))return;const [q,r]=ch.doc.id.slice(3).split('_').map(Number),c=cells.get(key(q,r));if(c)Object.assign(c,ch.doc.data())});draw();hud()},netErr);
  startChat();show('game');$('ttl').textContent='Геопотужність';resize();pres();flash('Онлайн: ти граєш за '+F[me].n+'.')}
-async function pres(){if(!ONL||!pRef)return;try{await pRef.update({seen:Date.now(),dog:dg.age,clicks:ck.n,ach:AC.filter(a=>A.done[a.id]).length});
- const sn=await fbDb.collection('players').where('seen','>',Date.now()-60000).get();onlN=sn.size;onlF=F.map(()=>0);
+async function pres(){if(!ONL||!pRef||document.hidden||$('game').classList.contains('hide'))return;try{await pRef.update({seen:Date.now(),dog:dg.age,clicks:ck.n,ach:AC.filter(a=>A.done[a.id]).length});
+ const sn=await fbDb.collection('players').where('seen','>',Date.now()-150000).get();onlN=sn.size;onlF=F.map(()=>0);
  sn.docs.forEach(d=>{const x=d.data();if(x.wv===2&&onlF[x.f]!==undefined)onlF[x.f]++});hud()}catch(e){}}
-setInterval(pres,20000);
+setInterval(pres,60000);
 
 const AR=[
 {id:'bic',e:'💪',n:'Біцепс потужності',r:0,inc:1,w:40},
@@ -557,7 +557,7 @@ async function fbState(u){fbUser=u;fbOK=false;accUI();if(!u){fbDoc=null;ONL=fals
   fbOK=true;if(lt>rt)fbDirty=1;accUI()}catch(e){accUI('Не вдалося зв’язатися з сервером: '+(e.code||''))}}
 function fbPush(){if(!fbDirty||!fbOK||!fbDoc)return;fbDirty=0;const v={};PK.forEach(k=>{try{v[k]=localStorage.getItem(k)}catch(e){}});
  fbDoc.set({t:+localStorage.getItem('ptz_t')||Date.now(),v}).catch(()=>{fbDirty=1})}
-setInterval(fbPush,10000);document.addEventListener('visibilitychange',()=>{if(document.hidden)fbPush()});
+setInterval(fbPush,180000);document.addEventListener('visibilitychange',()=>{if(document.hidden)fbPush()});
 async function fbInit(){try{await loadJS(FBV+'firebase-app-compat.js');await loadJS(FBV+'firebase-auth-compat.js');await loadJS(FBV+'firebase-firestore-compat.js');
  firebase.initializeApp(FBC);fbAuth=firebase.auth();fbDb=firebase.firestore();fbAuth.onAuthStateChanged(fbState)}catch(e){accUI('Вхід недоступний: немає зв’язку з Google.')}}
 accUI();fbInit();
