@@ -98,6 +98,7 @@ canvas{display:block;width:100%;height:min(74vh,700px);touch-action:manipulation
 </style></head><body>
 
 <div id="menu" class="scr">
+<div id="acc" style="text-align:right;font-size:14px;color:var(--mut)"></div>
 <h1>ПОТУЖНОМЕТР</h1><div class="sub">Обери режим</div>
 <div class="modes">
 <button class="mode" id="m1"><i>🗺️</i><b>Геопотужність</b><span>5 фракцій, шестикутна карта з дірами, боротьба за клітини</span></button>
@@ -395,8 +396,8 @@ function arender(){$('acnt').textContent='Виконано: '+AC.filter(a=>A.don
  if($('godb'))$('godb').onpointerdown=godBuy}
 function asave(){try{SV('ptz_ach',JSON.stringify(A))}catch(e){}}
 setInterval(()=>{aeval();if(!$('ach').classList.contains('hide'))arender()},1000);setInterval(asave,3000);addEventListener('pagehide',asave);
-const PK=['ptz_geo2','ptz_dog2','ptz_click','ptz_ach'];let DBd=null,dirty=0,syncOK=false;
-function SV(k,v){try{if(localStorage.getItem(k)===v)return;localStorage.setItem(k,v);localStorage.setItem('ptz_t',Date.now())}catch(e){}if(syncOK)dirty=1}
+const PK=['ptz_geo2','ptz_dog2','ptz_click','ptz_ach'];let DBd=null,dirty=0,syncOK=false,fbDirty=0,fbOK=false,fbUser=null,fbDoc=null,fbAuth=null,fbDb=null;
+function SV(k,v){try{if(localStorage.getItem(k)===v)return;localStorage.setItem(k,v);localStorage.setItem('ptz_t',Date.now())}catch(e){}if(syncOK)dirty=1;if(fbOK)fbDirty=1}
 function reapply(){try{
  const g=JSON.parse(localStorage.getItem('ptz_geo2'));if(g){applyGeo(g);if(!$('game').classList.contains('hide'))resume()}
  const d=JSON.parse(localStorage.getItem('ptz_dog2'));if(d&&typeof d.age==='number'){dg=d;dr()}
@@ -410,4 +411,27 @@ function reapply(){try{
  if(rt>lt){const d=snap.data();PK.forEach(k=>{if(d.v&&d.v[k]){try{localStorage.setItem(k,d.v[k])}catch(e){}}});try{localStorage.setItem('ptz_t',rt)}catch(e){}reapply()}
  syncOK=true;if(lt>rt)dirty=1}catch(e){}})();
 setInterval(()=>{if(!dirty||!DBd||!syncOK)return;dirty=0;const v={};PK.forEach(k=>{try{v[k]=localStorage.getItem(k)}catch(e){}});DBd.set({t:+localStorage.getItem('ptz_t')||Date.now(),v}).catch(()=>{dirty=1})},15000);
+const FBC={apiKey:"AIzaSyAXEtMsyHfMUFRYPTOPiwBZjzrSMVbyzME",authDomain:"potuzhnometr-ee4b1.firebaseapp.com",projectId:"potuzhnometr-ee4b1",storageBucket:"potuzhnometr-ee4b1.firebasestorage.app",messagingSenderId:"824377270593",appId:"1:824377270593:web:4d7fd12fd0729133ba81c0"};
+const FBV='https://cdn.jsdelivr.net/npm/firebase@10.12.2/';
+function loadJS(u){return new Promise((ok,no)=>{const e=document.createElement('script');e.src=u;e.onload=ok;e.onerror=no;document.head.appendChild(e)})}
+function accUI(m){const e=$('acc');e.textContent='';
+ if(fbUser){const t=document.createElement('span'),b=document.createElement('button');t.textContent='👤 '+(fbUser.displayName||fbUser.email||'гравець')+(fbOK?' · ☁️ збережено':'')+' ';b.className='back';b.textContent='Вийти';b.onclick=()=>fbAuth.signOut();e.append(t,b)}
+ else{const b=document.createElement('button');b.className='back';b.textContent='Увійти через Google';b.onclick=fbLogin;e.append(b)}
+ if(m){const d=document.createElement('div');d.style.cssText='margin-top:6px;font-size:12px';d.textContent=m;e.append(d)}}
+async function fbLogin(){if(!fbAuth){accUI('Вхід зараз недоступний.');return}
+ const pr=new firebase.auth.GoogleAuthProvider();
+ try{await fbAuth.signInWithPopup(pr)}catch(e){
+  if(e.code==='auth/popup-blocked'||e.code==='auth/operation-not-supported-in-this-environment'){try{await fbAuth.signInWithRedirect(pr)}catch(e2){accUI('Помилка входу: '+e2.code)}}
+  else if(e.code!=='auth/popup-closed-by-user'&&e.code!=='auth/cancelled-popup-request')accUI('Помилка входу: '+(e.code||e.message))}}
+async function fbState(u){fbUser=u;fbOK=false;accUI();if(!u){fbDoc=null;return}
+ fbDoc=fbDb.collection('saves').doc(u.uid);
+ try{const snap=await fbDoc.get(),lt=+localStorage.getItem('ptz_t')||0,rt=snap.exists?(snap.data().t||0):0;
+  if(rt>lt){const d=snap.data();PK.forEach(k=>{if(d.v&&d.v[k]){try{localStorage.setItem(k,d.v[k])}catch(e){}}});try{localStorage.setItem('ptz_t',rt)}catch(e){}reapply()}
+  fbOK=true;if(lt>rt)fbDirty=1;accUI()}catch(e){accUI('Не вдалося зв’язатися з сервером: '+(e.code||''))}}
+function fbPush(){if(!fbDirty||!fbOK||!fbDoc)return;fbDirty=0;const v={};PK.forEach(k=>{try{v[k]=localStorage.getItem(k)}catch(e){}});
+ fbDoc.set({t:+localStorage.getItem('ptz_t')||Date.now(),v}).catch(()=>{fbDirty=1})}
+setInterval(fbPush,10000);document.addEventListener('visibilitychange',()=>{if(document.hidden)fbPush()});
+async function fbInit(){try{await loadJS(FBV+'firebase-app-compat.js');await loadJS(FBV+'firebase-auth-compat.js');await loadJS(FBV+'firebase-firestore-compat.js');
+ firebase.initializeApp(FBC);fbAuth=firebase.auth();fbDb=firebase.firestore();fbAuth.onAuthStateChanged(fbState)}catch(e){accUI('Вхід недоступний: немає зв’язку з Google.')}}
+accUI();fbInit();
 </script></body></html>
