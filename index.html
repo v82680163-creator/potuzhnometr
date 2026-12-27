@@ -253,7 +253,7 @@ function draw(){if(!cells)return;g.clearRect(0,0,cv.width,cv.height);
    g.restore();badges(x,y+S*.58,c,true)}
   else{const nz=((c.natoU||[]).length?1:0)+((c.coalU||[]).length?1:0);g.fillStyle=c.o<0?'#cfd4e0':'#101010';g.font=`bold ${S*(nz?.6:.7)}px system-ui`;g.fillText(c.p,x,y+S*(nz?.28:.04));badges(x,y-S*.4,c,false)}
   if(c===sel||c===hover){hex(x,y,S*.96);g.strokeStyle=c===sel?'#fff':'#fff8';g.lineWidth=4;g.stroke()}}}
-function ok(){all.forEach(c=>{if(!c.hole)c.p=c.o<0?50:15});
+function ok(){all.forEach(c=>{if(!c.hole)c.p=c.o<0?50:10});
  const s=all.find(c=>c.cap),seen=new Set([s]),q=[s];
  while(q.length){const c=q.pop();nb(c).forEach(n=>{if(!seen.has(n)){seen.add(n);q.push(n)}})}
  return land().length===39&&seen.size===39}
