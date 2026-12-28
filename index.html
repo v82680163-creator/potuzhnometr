@@ -221,6 +221,7 @@ function gen(){
  while(zone.some(z=>z.length<13)&&g++<3000)for(let i=0;i<F.length;i++){if(zone[i].length>=13)continue;
   const fr=[];zone[i].forEach(c=>nbAll(c).forEach(x=>{if(!x.cl&&!x.nc)fr.push(x)}));if(!fr.length)continue;
   const x=fr.map(v=>[v,dist(v,caps[i])+.6*dist(v,Z)+mr()*1.5]).sort((a,b)=>a[1]-b[1])[0][0];x.cl=1;x.hole=false;zone[i].push(x)}
+ const ctr=cells.get('0,0');ctr.hole=false;ctr.sp=true;
  zone.forEach((z,i)=>z.slice(0,5).forEach(c=>{c.o=i}));
 }
 function start(i){ONL=false;UID='local';me=i;seed=2026;do gen();while(!ok());coins=0;readyAt=0;sel=null;smsg='';show('game');$('ttl').textContent='Геопотужність · '+F[i].n;resize();hud();flash('Обери клітину.');gsave()}
@@ -246,8 +247,9 @@ function draw(){if(!cells)return;g.clearRect(0,0,cv.width,cv.height);
  for(const c of all){const[x,y]=pos(c);
   if(c.hole){hex(x,y,S*.9);g.fillStyle='#07080c';g.fill();g.strokeStyle='#1a1e2a';g.setLineDash([3,4]);g.stroke();g.setLineDash([]);continue}
   hex(x,y+S*.22,S*.96);g.fillStyle='#0008';g.fill();
-  hex(x,y,S*.96);g.fillStyle=c.o<0?'#4a5163':F[c.o].c;g.fill();
+  hex(x,y,S*.96);g.fillStyle=c.o<0?(c.sp?'#7a6420':'#4a5163'):F[c.o].c;g.fill();
   g.lineWidth=2;g.strokeStyle=c.cap?'#fff':'#0006';g.stroke();g.textAlign='center';g.textBaseline='middle';
+  if(c.sp){hex(x,y,S*.93);g.lineWidth=4;g.strokeStyle='#ffd23f';g.stroke();g.font=`${S*.42}px system-ui`;g.fillText('⭐',x+S*.5,y-S*.58)}
   if(c.cap){g.save();hex(x,y,S*.9);g.clip();const im=F[c.o].img;
    if(im.complete&&im.naturalWidth){const k=Math.min(S*1.7/im.naturalWidth,S*1.7/im.naturalHeight);g.drawImage(im,x-im.naturalWidth*k/2,y-im.naturalHeight*k/2,im.naturalWidth*k,im.naturalHeight*k)}
    g.restore();badges(x,y+S*.58,c,true)}
@@ -256,64 +258,77 @@ function draw(){if(!cells)return;g.clearRect(0,0,cv.width,cv.height);
 function ok(){all.forEach(c=>{if(!c.hole)c.p=10});
  const s=all.find(c=>c.cap),seen=new Set([s]),q=[s];
  while(q.length){const c=q.pop();nb(c).forEach(n=>{if(!seen.has(n)){seen.add(n);q.push(n)}})}
- return land().length===39&&seen.size===39}
-let qty=1,sheetAt=0,smsg='',ONL=false,UID='local',pRef=null,P={},unsubC=null,unsubP=null,chatUnsub=null,onlN=0,onlF=[0,0,0];
-const UNIT=10,BIZ={coal:{n:'Вугільний завод',s:'Прибуток кожні 2 хв',c:50,i:'🏭',col:'#4aa8ff'},nato:{n:'База НАТО',s:'Кнопка роботи приносить більше',c:75,i:'🎖',col:'#ffa43a'}};
+ return land().length===40&&seen.size===40}
+let qty=1,sheetAt=0,smsg='',ONL=false,UID='local',pRef=null,P={},unsubC=null,unsubP=null,chatUnsub=null,onlN=0,onlF=[0,0,0],coalAt=0,coalBusy=false;
+const UNIT=10,BIZ={coal:{n:'Вугільний завод',s:'Раз на 2 хв, усі заводи разом',c:50,i:'🏭',col:'#4aa8ff'},nato:{n:'База НАТО',s:'Кнопка роботи приносить більше',c:75,i:'🎖',col:'#ffa43a'}};
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 const nbMine=c=>nb(c).some(n=>n.o===me);
-function atkUnit(c){const k=counts(),mx=Math.max(...k),lead=k.filter(v=>v===mx).length===1?k.indexOf(mx):-1;
+function atkUnit(c){if(c.sp)return 15;const k=counts(),mx=Math.max(...k),lead=k.filter(v=>v===mx).length===1?k.indexOf(mx):-1;
  if(c.o>=0&&c.o===lead)return 4;return k[me]===1?1:UNIT}
+const fortUnit=c=>c.sp?5:UNIT,mulOf=c=>c.sp?3:1,CAPCOST=5000;
 const maxQ=c=>c.o===me?99999:(c.cap?c.p-1:c.p);
-const snapOf=c=>({o:c.o,p:c.p,natoU:[...(c.natoU||[])],coalU:[...(c.coalU||[])],cx:{...(c.cx||{})}});
+const snapOf=c=>({o:c.o,p:c.p,cap:!!c.cap,natoU:[...(c.natoU||[])],coalU:[...(c.coalU||[])]});
 const COMP={nato:45,coal:30};
-const snapOf0=c=>({o:c.o0,p:c.p0,natoU:[],coalU:[],cx:{}});
+const snapOf0=c=>({o:c.o0,p:c.p0,cap:!!c.cap0,natoU:[],coalU:[]});
 let ERRMSG='';function netErr(e){const c=(e&&(e.code||e.message))||'помилка';ERRMSG='⚠ Firebase: '+c+(c==='permission-denied'?' (оновіть правила Firestore)':c==='resource-exhausted'?' (денну квоту безкоштовного Firebase вичерпано, спробуй пізніше)':'');flash(ERRMSG)}
 function flash(t){msg=t;$('log').textContent=t;clearTimeout(flash.h);flash.h=setTimeout(()=>{$('log').textContent=''},3500)}
 function core(c,cur,co,a){const mine=cur.o===me;
- if(a.k==='fort'){if(!mine||c.cap)return{err:'Це не твоя клітина.'};const cost=a.q*UNIT;if(co<cost)return{err:'Не вистачає монет.'};return{cur:{...cur,p:cur.p+a.q},co:co-cost,spent:cost,msg:'Оборону посилено на '+a.q+'.'}}
+ if(a.k==='fort'){if(!mine||c.cap)return{err:'Це не твоя клітина.'};const cost=a.q*fortUnit(c);if(co<cost)return{err:'Не вистачає монет.'};return{cur:{...cur,p:cur.p+a.q},co:co-cost,spent:cost,msg:'Оборону посилено на '+a.q+'.'}}
  if(a.k==='atk'){if(mine)return{err:'Це твоя клітина.'};if(!nbMine(c))return{err:'Клітина не межує з твоїми землями.'};
   const mq=c.cap?cur.p-1:cur.p;if(a.q<1||a.q>mq)return{err:'Забагато для цієї клітини.'};const cost=a.q*atkUnit(c);if(co<cost)return{err:'Не вистачає монет.'};
   if(!c.cap&&a.q>=cur.p){const comp={};(cur.natoU||[]).forEach(u=>{comp[u]=(comp[u]||0)+COMP.nato});(cur.coalU||[]).forEach(u=>{comp[u]=(comp[u]||0)+COMP.coal});
-    return{cur:{o:me,p:1,natoU:[],coalU:[],cx:{}},co:co-cost,spent:cost,comp,msg:'Клітину захоплено!'+(Object.keys(comp).length?' Власникам зруйнованих бізнесів виплачено компенсацію.':'')}}
+    return{cur:{o:me,p:1,cap:false,natoU:[],coalU:[]},co:co-cost,spent:cost,comp,msg:'Клітину захоплено!'+(Object.keys(comp).length?' Власникам зруйнованих бізнесів виплачено компенсацію.':'')}}
   return{cur:{...cur,p:cur.p-a.q},co:co-cost,spent:cost,msg:'Оборону ворога знижено на '+a.q+'.'}}
  if(a.k==='bld'){const b=BIZ[a.t],L=a.t==='nato'?'natoU':'coalU';if(!mine)return{err:'Це не твоя клітина.'};if((cur[L]||[]).includes(UID))return{err:'Ти вже збудував тут це.'};if(co<b.c)return{err:'Не вистачає '+(b.c-co)+' 🪙 на «'+b.n+'».'};
-   const n={...cur,natoU:[...(cur.natoU||[])],coalU:[...(cur.coalU||[])],cx:{...(cur.cx||{})}};n[L].push(UID);if(a.t==='coal')n.cx[UID]=Date.now()+120000;return{cur:n,co:co-b.c,spent:b.c,msg:'Побудовано: '+b.n+'.'}}
+   const n={...cur,natoU:[...(cur.natoU||[])],coalU:[...(cur.coalU||[])]};n[L].push(UID);return{cur:n,co:co-b.c,spent:b.c,startCoal:a.t==='coal'&&myCoal().length===0,msg:'Побудовано: '+b.n+'.'}}
  return{err:'?'}}
 async function run(a){const c=sel;if(!c)return;let r;
  if(!ONL){r=core(c,snapOf(c),coins,a)}
  else{try{const cref=fbDb.collection('cells').doc('w4_'+c.q+'_'+c.r);
   r=await fbDb.runTransaction(async tx=>{const cs=await tx.get(cref),ps=await tx.get(pRef);const cur=cs.exists?cs.data():snapOf0(c),co=(ps.data().coins)||0;
-   const x=core(c,cur,co,a);if(x.err)return x;tx.set(cref,x.cur);tx.update(pRef,{coins:x.co});Object.entries(x.comp||{}).forEach(([u,m])=>{if(u!=='local')tx.set(fbDb.collection('comp').doc(),{to:u,amt:m,t:Date.now()})});return x})}
+   const x=core(c,cur,co,a);if(x.err)return x;tx.set(cref,x.cur);tx.update(pRef,x.startCoal?{coins:x.co,coalAt:Date.now()+120000}:{coins:x.co});Object.entries(x.comp||{}).forEach(([u,m])=>{if(u!=='local')tx.set(fbDb.collection('comp').doc(),{to:u,amt:m,t:Date.now()})});return x})}
   catch(e){netErr(e);r={err:'Помилка: '+(e.code||e.message)}}}
- if(r.err){smsg=r.err}else{ERRMSG='';Object.assign(c,r.cur);coins=r.co;A.geo+=r.spent;smsg='';qty=1;flash(r.msg);gsave()}
+ if(r.err){smsg=r.err}else{ERRMSG='';Object.assign(c,r.cur);coins=r.co;A.geo+=r.spent;if(r.startCoal)coalAt=Date.now()+120000;smsg='';qty=1;flash(r.msg);gsave()}
+ draw();hud()}
+async function moveCap(c){const old=all.find(x=>x.cap&&x.o===me);if(!c||!old||old===c||c.o!==me||c.cap||c.sp){smsg='Сюди столицю не перенести.';return sheet()}
+ if(!ONL){if(coins<CAPCOST){smsg='Не вистачає монет.';return sheet()}coins-=CAPCOST;A.geo+=CAPCOST;old.cap=false;old.p=10;c.cap=true;flash('Столицю перенесено!');gsave();draw();hud();return}
+ try{const dref=x=>fbDb.collection('cells').doc('w4_'+x.q+'_'+x.r);
+  await fbDb.runTransaction(async tx=>{const os=await tx.get(dref(old)),cs=await tx.get(dref(c)),ps=await tx.get(pRef),od=os.exists?os.data():snapOf0(old),cd=cs.exists?cs.data():snapOf0(c),co=ps.data().coins||0;
+   if(od.o!==me||!(od.cap!==undefined?od.cap:old.cap0))throw{code:'bad',message:'Столицю вже перенесено.'};if(cd.o!==me||cd.cap)throw{code:'bad',message:'Ця клітина вже не твоя.'};if(co<CAPCOST)throw{code:'bad',message:'Не вистачає монет.'};
+   tx.set(dref(old),{...od,cap:false,p:10});tx.set(dref(c),{...cd,cap:true});tx.update(pRef,{coins:co-CAPCOST})});
+  coins-=CAPCOST;A.geo+=CAPCOST;old.cap=false;old.p=10;c.cap=true;smsg='';ERRMSG='';flash('Столицю перенесено!')}
+ catch(e){if(e&&e.code==='bad')smsg=e.message;else{netErr(e);smsg='Помилка: '+(e.code||e.message)}}
  draw();hud()}
 const act=()=>{if(sel)run({k:sel.o===me?'fort':'atk',q:qty})},build=t=>{if(sel)run({k:'bld',t})};
 function sheet(){const c=sel,e=$('sheet');if(!c){e.classList.add('hide');return}
  e.classList.remove('hide');const fc=c.o>=0?F[c.o]:{n:'Нейтральна',c:'#8b93a7'},mine=c.o===me,nN=(c.natoU||[]).length,nC=(c.coalU||[]).length,mq=maxQ(c);
- qty=Math.max(1,Math.min(qty,mq||1));const cost=qty*(mine?UNIT:atkUnit(c));
+ qty=Math.max(1,Math.min(qty,mq||1));const cost=qty*(mine?fortUnit(c):atkUnit(c));
  let h=`<div class="grab"></div><button id="sx" class="x">✕</button><div class="sf" style="color:${fc.c}"><i style="background:${fc.c}"></i>${fc.n}</div>${c.cap?'':`<div class="sr">🛡 Оборона: <b>${c.p}</b></div>`}<div class="sr">🏢 Бізнесів на клітині: <b>${nN+nC}</b>${nN+nC?` (🎖 ${nN} · 🏭 ${nC})`:''}</div>`;
+ if(c.sp)h+=`<div class="sr" style="color:#ffd23f">⭐ Особлива клітина: бізнеси дають ×3 · атака 15 🪙 · захист 5 🪙 · знижок немає</div>`;
  if(!c.cap){const atk=!mine,ok=coins>=cost&&(!atk||(nbMine(c)&&mq>=1));
   h+=`<div class="sh">${atk?'⚔️ Атакувати':'🛡 Посилити оборону'}</div><div class="stp"><button id="qm">−</button><b>${qty}</b><button id="qp">+</button></div><div class="sr c">Особисті: 🪙 ${cost} · Баланс: <b>${coins}</b></div>${atk&&!nbMine(c)?'<div class="sr c">Клітина не межує з твоїми землями</div>':''}<button id="go" class="go ${atk?'rd':''}" ${ok?'':'disabled'}>${atk?'Атакувати':'Посилити оборону'}</button>`}
  if(smsg)h+=`<div class="sr c" style="color:#ff9a9a">${smsg}</div>`;
- if(mine)h+=['coal','nato'].map(t=>{const b=BIZ[t],L=c[t==='nato'?'natoU':'coalU']||[],here=L.includes(UID);return `<button class="biz ${here?'here':''}" data-t="${t}" ${here?'disabled':''}><span class="bi">${b.i}</span><span class="bt"><b>${b.n}${L.length?' ×'+L.length:''}${here?' ✓':''}</b><small>${b.s} · ${b.c} 🪙</small></span><span class="pill" style="color:${b.col}">+5</span></button>`}).join('');
+ if(mine)h+=['coal','nato'].map(t=>{const b=BIZ[t],L=c[t==='nato'?'natoU':'coalU']||[],here=L.includes(UID);return `<button class="biz ${here?'here':''}" data-t="${t}" ${here?'disabled':''}><span class="bi">${b.i}</span><span class="bt"><b>${b.n}${L.length?' ×'+L.length:''}${here?' ✓':''}</b><small>${b.s} · ${b.c} 🪙</small></span><span class="pill" style="color:${b.col}">+${c.sp?15:5}</span></button>`}).join('');
+ if(mine&&!c.cap&&!c.sp)h+=`<button id="mvcap" class="biz" ${coins>=CAPCOST?'':'disabled'}><span class="bi">👑</span><span class="bt"><b>Перенести столицю сюди</b><small>Стара столиця стане звичайною клітиною · ${CAPCOST} 🪙</small></span></button>`;
  e.innerHTML=h;
  const G=fn=>()=>{if(Date.now()-sheetAt>350)fn()};$('sx').onclick=G(()=>{sel=null;draw();hud()});
  if($('qm'))$('qm').onclick=G(()=>{qty=Math.max(1,qty-1);sheet()});
  if($('qp'))$('qp').onclick=G(()=>{qty=Math.min(mq,qty+1);sheet()});
  if($('go'))$('go').onclick=G(act);
- e.querySelectorAll('.biz').forEach(b=>b.onclick=G(()=>build(b.dataset.t)))}
-function natos(){return all?all.reduce((n,c)=>n+(c.o===me&&(c.natoU||[]).includes(UID)?1:0),0):0}
+ e.querySelectorAll('.biz[data-t]').forEach(b=>b.onclick=G(()=>build(b.dataset.t)));if($('mvcap'))$('mvcap').onclick=G(()=>moveCap(sel))}
+function natos(){return all?all.reduce((n,c)=>n+(c.o===me&&(c.natoU||[]).includes(UID)?mulOf(c):0),0):0}
 function myCoal(){return all?all.filter(c=>c.o===me&&(c.coalU||[]).includes(UID)):[]}
-function coal(){if(!all||over)return;const n=Date.now();
- myCoal().forEach(c=>{const nx=(c.cx||{})[UID]||0;if(n>=nx&&!c._cl){
-  if(!ONL){const k=Math.floor((n-nx)/120000)+1;coins+=5*k;c.cx={...c.cx,[UID]:nx+120000*k};flash('Вугільні заводи: +'+5*k+' 🪙');hud()}
-  else{c._cl=1;const cref=fbDb.collection('cells').doc('w4_'+c.q+'_'+c.r);
-   fbDb.runTransaction(async tx=>{const cs=await tx.get(cref),ps=await tx.get(pRef),cu=cs.data(),cur=cu&&cu.cx&&cu.cx[UID];if(!cu||cu.o!==me||!(cu.coalU||[]).includes(UID)||!cur||Date.now()<cur)return 0;
-    const kk=Math.floor((Date.now()-cur)/120000)+1;tx.update(cref,{['cx.'+UID]:cur+120000*kk});tx.update(pRef,{coins:(ps.data().coins||0)+5*kk});return 5*kk})
-   .then(v=>{if(v)flash('Вугільний завод: +'+v+' 🪙')}).catch(e=>{if(e&&e.code==='resource-exhausted')netErr(e)}).then(()=>{setTimeout(()=>{c._cl=0},30000)})}}})}
+const coalIncome=()=>myCoal().reduce((n,c)=>n+5*mulOf(c),0);
+function coal(){if(!all||over)return;if(!myCoal().length)return;const n=Date.now();
+ if(!coalAt){coalAt=n+120000;if(ONL&&!coalBusy){coalBusy=true;pRef.update({coalAt}).catch(()=>{}).then(()=>{setTimeout(()=>{coalBusy=false},30000)})}return}
+ if(n<coalAt)return;
+ if(!ONL){const k=Math.floor((n-coalAt)/120000)+1,amt=coalIncome()*k;coins+=amt;coalAt+=120000*k;flash('Вугільні заводи: +'+amt+' 🪙');gsave();hud();return}
+ if(coalBusy)return;coalBusy=true;
+ fbDb.runTransaction(async tx=>{const d=(await tx.get(pRef)).data(),ca=d.coalAt||0;if(!ca||Date.now()<ca)return 0;const kk=Math.floor((Date.now()-ca)/120000)+1,a2=coalIncome()*kk;tx.update(pRef,{coins:(d.coins||0)+a2,coalAt:ca+120000*kk});return a2})
+  .then(v=>{if(v)flash('Вугільні заводи: +'+v+' 🪙')}).catch(e=>{if(e&&e.code==='resource-exhausted')netErr(e)}).then(()=>{setTimeout(()=>{coalBusy=false},30000)})}
 const mmss=n=>Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
 function tick(){coal();const l=Math.ceil((readyAt-Date.now())/1000),b=$('work'),pl=myCoal();
- $('cdl').style.color=ERRMSG?'#ff9a9a':'';$('cdl').textContent=ERRMSG?ERRMSG:pl.length?'🕒 Офлайн прибуток через '+mmss(Math.max(0,Math.ceil((Math.min(...pl.map(c=>(c.cx||{})[UID]||0))-Date.now())/1000))):'';
+ $('cdl').style.color=ERRMSG?'#ff9a9a':'';$('cdl').textContent=ERRMSG?ERRMSG:pl.length&&coalAt?'🕒 Прибуток заводів через '+mmss(Math.max(0,Math.ceil((coalAt-Date.now())/1000)))+' (+'+coalIncome()+' 🪙)':'';
  b.disabled=l>0;b.textContent=l>0?'🕒 '+mmss(l):'⛏ Працювати (+'+(15+5*natos())+' 🪙)'}
 async function work(){if(over||Date.now()<readyAt)return;
  if(!ONL){const gain=15+5*natos();coins+=gain;readyAt=Date.now()+60000;flash('+'+gain+' монет!');gsave();hud();tick();return}
@@ -377,13 +392,13 @@ async function openProf(){let rank='Увійди через Google',pd=null;
   const row=el('div','prow'),st=el('div','pstats');row.append(el('b','','Відомості про мене'),el('span','',rank),el('span','','›'));row.onclick=()=>openTop();
   [['🐾',dg.age,'Пес'],['👆',f(ck.n),'Кліки'],['🏆',AC.filter(a=>A.done[a.id]).length+'/10','Досягнення'],['🪙',f(co),'Монети гео']].forEach(x=>{const d=el('div');d.append(el('span','',x[0]),el('b','',String(x[1])),el('small','',x[2]));st.append(d)});
   c.append(card,row,st)})}
-async function joinOnline(){UID=fbUser.uid;ONL=true;seed=2026;do gen();while(!ok());all.forEach(c=>{c.o0=c.o;c.p0=c.p});
+async function joinOnline(){UID=fbUser.uid;ONL=true;seed=2026;do gen();while(!ok());all.forEach(c=>{c.o0=c.o;c.p0=c.p;c.cap0=c.cap});
  pRef=fbDb.collection('players').doc(UID);let ps=await pRef.get();
  if(!ps.exists){await pRef.set({name:A.name||fbUser.displayName||'Гравець',f:Math.random()*F.length|0,coins:0,readyAt:0,seen:Date.now(),dog:dg.age,clicks:ck.n,ach:0,wv:3});ps=await pRef.get()}
  else if(ps.data().wv!==3){const od=ps.data(),mp={2:0,3:1,4:2};await pRef.update({f:od.wv===2?od.f:(mp[od.f]!==undefined?mp[od.f]:Math.random()*F.length|0),coins:0,readyAt:0,wv:3});ps=await pRef.get()}
- P=ps.data();me=P.f;coins=P.coins||0;readyAt=P.readyAt||0;sel=null;smsg='';
+ P=ps.data();me=P.f;coins=P.coins||0;readyAt=P.readyAt||0;coalAt=P.coalAt||0;sel=null;smsg='';
  if(unsubP)unsubP();if(unsubC)unsubC();
- unsubP=pRef.onSnapshot(d=>{if(!d.exists)return;P=d.data();me=P.f;coins=P.coins||0;readyAt=P.readyAt||0;hud();tick()},netErr);
+ unsubP=pRef.onSnapshot(d=>{if(!d.exists)return;P=d.data();me=P.f;coins=P.coins||0;readyAt=P.readyAt||0;coalAt=P.coalAt||0;hud();tick()},netErr);
  unsubC=fbDb.collection('cells').onSnapshot(s=>{s.docChanges().forEach(ch=>{if(ch.type==='removed')return;if(!ch.doc.id.startsWith('w4_'))return;const [q,r]=ch.doc.id.slice(3).split('_').map(Number),c=cells.get(key(q,r));if(c)Object.assign(c,ch.doc.data())});draw();hud()},netErr);
  startChat();startComp();show('game');$('ttl').textContent='Геопотужність';resize();pres();flash('Онлайн: ти граєш за '+F[me].n+'.')}
 async function pres(){if(!ONL||!pRef||document.hidden||$('game').classList.contains('hide'))return;try{await pRef.update({seen:Date.now(),dog:dg.age,clicks:ck.n,ach:AC.filter(a=>A.done[a.id]).length});
@@ -451,9 +466,9 @@ setInterval(()=>{dg.h=Math.min(100,dg.h+DR*.25);if(++dtk%20===0)dsave();if(!$('d
 $('dedit').onclick=()=>{$('dinp').value=dg.name||'Патрон';$('dform').classList.remove('hide');$('dedit').classList.add('hide');$('dinp').focus()};
 const dok=()=>{const v=$('dinp').value.trim().slice(0,20);if(v)dg.name=v;$('dform').classList.add('hide');$('dedit').classList.remove('hide');dsave();dr()};
 $('dok').onclick=dok;$('dinp').onkeydown=e=>{if(e.key==='Enter')dok()};
-function gsave(){if(ONL||!cells)return;SV('ptz_geo6',JSON.stringify({me,coins,readyAt,cells:all.map(c=>[c.q,c.r,c.o,c.p,c.cap?1:0,c.hole?1:0,((c.natoU||[]).includes('local')?1:0)|((c.coalU||[]).includes('local')?2:0),(c.cx||{}).local||0])}))}
-function applyGeo(s){me=s.me;coins=s.coins;readyAt=s.readyAt;cells=new Map();s.cells.forEach(a=>{const fl=typeof a[6]==='number'?a[6]:(a[6]==='nato'?1:a[6]==='coal'?2:0);cells.set(key(a[0],a[1]),{q:a[0],r:a[1],o:a[2],p:a[3],cap:!!a[4],hole:!!a[5],natoU:(fl&1)?['local']:[],coalU:(fl&2)?['local']:[],cx:(fl&2)?{local:a[7]||0}:{}})});all=[...cells.values()];sel=null;round=1;over=false}
-function gload(){try{const s=JSON.parse(localStorage.getItem('ptz_geo6'));if(s)applyGeo(s)}catch(e){cells=null}}
+function gsave(){if(ONL||!cells)return;SV('ptz_geo7',JSON.stringify({me,coins,readyAt,coalAt,cells:all.map(c=>[c.q,c.r,c.o,c.p,c.cap?1:0,c.hole?1:0,((c.natoU||[]).includes('local')?1:0)|((c.coalU||[]).includes('local')?2:0),0])}))}
+function applyGeo(s){me=s.me;coins=s.coins;readyAt=s.readyAt;coalAt=s.coalAt||0;cells=new Map();s.cells.forEach(a=>{const fl=typeof a[6]==='number'?a[6]:(a[6]==='nato'?1:a[6]==='coal'?2:0);cells.set(key(a[0],a[1]),{q:a[0],r:a[1],o:a[2],p:a[3],cap:!!a[4],hole:!!a[5],sp:a[0]===0&&a[1]===0,natoU:(fl&1)?['local']:[],coalU:(fl&2)?['local']:[]})});all=[...cells.values()];sel=null;round=1;over=false}
+function gload(){try{const s=JSON.parse(localStorage.getItem('ptz_geo7'));if(s)applyGeo(s)}catch(e){cells=null}}
 gload();setInterval(()=>{if(cells)gsave()},3000);addEventListener('pagehide',()=>{if(cells)gsave()});
 $('cdog').innerHTML='<div id="pm"><div class="ant"></div><div class="pmb"><div class="pmh"><span class="fl2"></span><b>ПОТУЖНОМЕТР</b></div><div class="pms">ПМ-v6.2.2 ПТЖ 100 MAX</div><div class="pmg"><div class="pgl">ШКАЛА ПОТУЖНОСТІ</div><div class="pseg" id="pseg"></div><div class="pmm"><span>MIN</span><span>MAX</span></div></div><div class="pmr"><div class="pdp"><div class="pgl">ПОКАЗНИК ПОТУЖНОСТІ</div><div id="pnum">0</div></div><div class="pbt"><small>РЕЖИМ</small><span>ОБРАТИ</span></div></div></div></div>';
 let heat=0;const SEG=[...Array(20)].map((_,i)=>{const e=document.createElement('i');e.style.background='hsl('+(120-i*6)+',80%,48%)';e.style.height=(40+i*3)+'%';$('pseg').appendChild(e);return e});
@@ -515,11 +530,11 @@ function arender(){$('acnt').textContent='Виконано: '+AC.filter(a=>A.don
  if($('godb'))$('godb').onpointerdown=godBuy}
 function asave(){try{SV('ptz_ach',JSON.stringify(A))}catch(e){}}
 setInterval(()=>{aeval();if(!$('ach').classList.contains('hide'))arender()},1000);setInterval(asave,3000);addEventListener('pagehide',asave);
-const PK=['ptz_fab','ptz_geo6','ptz_dog2','ptz_click','ptz_ach'];let DBd=null,dirty=0,syncOK=false,fbDirty=0,fbOK=false,fbUser=null,fbDoc=null,fbAuth=null,fbDb=null;
+const PK=['ptz_fab','ptz_geo7','ptz_dog2','ptz_click','ptz_ach'];let DBd=null,dirty=0,syncOK=false,fbDirty=0,fbOK=false,fbUser=null,fbDoc=null,fbAuth=null,fbDb=null;
 function SV(k,v){try{if(localStorage.getItem(k)===v)return;localStorage.setItem(k,v);localStorage.setItem('ptz_t',Date.now())}catch(e){}if(syncOK)dirty=1;if(fbOK)fbDirty=1}
 function reapply(){try{const fb0=JSON.parse(localStorage.getItem('ptz_fab'));if(fb0){floadObj(fb0);col()}
  
- const g=JSON.parse(localStorage.getItem('ptz_geo6'));if(g&&!ONL){applyGeo(g);if(!$('game').classList.contains('hide')){resize();hud()}}
+ const g=JSON.parse(localStorage.getItem('ptz_geo7'));if(g&&!ONL){applyGeo(g);if(!$('game').classList.contains('hide')){resize();hud()}}
  const d=JSON.parse(localStorage.getItem('ptz_dog2'));if(d&&typeof d.age==='number'){dg=d;dr()}
  const k=JSON.parse(localStorage.getItem('ptz_click'));if(k&&typeof k.p==='number'){ck=k;cr()}
  const a=JSON.parse(localStorage.getItem('ptz_ach'));if(a){A=Object.assign({geo:0,fab:0,leg:0,boom:0,dogMax:0,god:0,vis:{},done:{}},a);A.vis=A.vis||{};A.done=A.done||{}}
